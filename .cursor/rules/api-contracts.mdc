@@ -1,0 +1,90 @@
+---
+description: REST API endpoint contracts shared between server and client
+globs: "{server/src/routes/**,client/src/api/**,client/src/types/**}"
+alwaysApply: false
+---
+
+# API Contracts
+
+## Endpoints
+
+| Method | Path | Query | Description |
+|--------|------|-------|-------------|
+| GET | `/api/health` | — | `{ status: "ok" }` — deployment smoke test |
+| GET | `/api/github/users/:username` | `reposPage`, `sort` | Combined profile + repos page |
+
+### Query parameters
+
+- `reposPage` — number, default `1`, min `1`
+- `sort` — `"stars"` \| `"name"` \| `"updated"`, default `"updated"`
+
+### Success response `200`
+
+```typescript
+{
+  data: {
+    profile: {
+      login: string;
+      name: string | null;
+      avatarUrl: string;
+      bio: string | null;
+      followers: number;
+      following: number;
+      publicRepos: number;
+      htmlUrl: string;
+    };
+    repos: Array<{
+      id: number;
+      name: string;
+      description: string | null;
+      language: string | null;
+      stars: number;
+      updatedAt: string; // ISO 8601
+      htmlUrl: string;
+      openIssues?: number;      // include when expand fetches or list provides
+      defaultBranch?: string;
+    }>;
+    pagination: {
+      page: number;
+      perPage: number;
+      hasMore: boolean;
+    };
+  };
+  meta: {
+    cached: boolean;
+    cacheAgeSeconds?: number;
+  };
+}
+```
+
+### Error responses
+
+| Status | code | When |
+|--------|------|------|
+| 400 | `VALIDATION_ERROR` | Invalid username param |
+| 404 | `USER_NOT_FOUND` | GitHub user does not exist |
+| 429 | `GITHUB_RATE_LIMIT` | GitHub quota exhausted |
+| 429 | `RATE_LIMIT_EXCEEDED` | Our API rate limit |
+| 502 | `UPSTREAM_ERROR` | GitHub unreachable / unexpected upstream failure |
+| 500 | `INTERNAL_ERROR` | Unhandled server error — no stack trace in response |
+
+All errors:
+```typescript
+{ error: { code: string; message: string; retryAfter?: number } }
+```
+
+## CORS
+
+- Allow origin from `CLIENT_URL` env (Vercel URL in prod, `http://localhost:5173` in dev)
+- Do not use `*` in production when credentials matter
+
+## Optional expand endpoint (if lazy load preferred)
+
+| GET | `/api/github/repos/:owner/:repo` | Single repo details for expanded row |
+
+Keep DTO shape consistent with list item + extra fields.
+
+## Versioning
+
+- No `/v1` prefix required for this scope
+- Do not breaking-change response shapes without updating client types in same commit

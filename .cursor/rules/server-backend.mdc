@@ -1,0 +1,90 @@
+---
+description: Express backend architecture, GitHub proxy, caching, and error handling for GitHub Repo Explorer
+globs: server/**/*
+alwaysApply: false
+---
+
+# Server Backend Standards
+
+## Layered Architecture (strict separation)
+
+```
+routes/       → HTTP only: parse params, call service, send response
+services/     → Business logic: GitHub calls, mapping, sorting, validation
+cache/        → Pluggable cache (memory | Redis) via shared interface
+middleware/   → errorHandler, rateLimiter, cors
+config/       → env validation (GITHUB_TOKEN, REDIS_URL, CACHE_TTL, PORT, CLIENT_URL)
+types/        → Shared TypeScript interfaces
+```
+
+- Routes must not call GitHub directly
+- Services must not read `req`/`res`
+- No business logic in `index.ts` beyond app bootstrap
+
+## GitHub Proxy Rules
+
+- **Never** expose `GITHUB_TOKEN` to the client — server env only
+- **Never** forward raw GitHub responses — map to a stable app DTO
+- Set GitHub request headers: `User-Agent`, `Accept: application/vnd.github+json`, `Authorization: Bearer ${token}` when token present
+- Handle explicitly:
+  - `404` from GitHub → `USER_NOT_FOUND` (404 to client)
+  - Rate limit (`403` + remaining 0, or `429`) → `GITHUB_RATE_LIMIT` (429 to client) with `retryAfter`
+  - Network/timeout failures → `UPSTREAM_ERROR` (502 to client)
+  - Invalid username format → `VALIDATION_ERROR` (400 to client)
+
+## Sorting & Pagination
+
+- GitHub repos endpoint supports `sort=updated|created|pushed|full_name` — not stars
+- **Sort by stars:** fetch page from GitHub, sort in service before returning
+- **Sort by name:** prefer `sort=full_name` or sort in service
+- Pagination: `page` + `per_page=30`; return `{ page, perPage, hasMore }` in response meta
+- Repo expand details: prefer lazy fetch on expand (`GET /repos/{owner}/{repo}`) over fetching all upfront
+
+## Cache (60s TTL — Should Have)
+
+Implement `CacheAdapter` interface: `get(key)`, `set(key, value, ttlSeconds)`, optional `delete(key)`.
+
+- **memory.cache.ts** — `Map` + expiry timestamp; used when `REDIS_URL` unset
+- **redis.cache.ts** — Upstash/`ioredis`; used when `REDIS_URL` set
+- Factory in `cache/index.ts` picks implementation from env — same interface both paths
+
+Cache key pattern (include all dimensions that affect response):
+`github:user:{username}:repos:p{page}:sort:{sort}` and `github:user:{username}:profile`
+
+- TTL default: **60 seconds**
+- Set `X-Cache: HIT | MISS` response header for debugging
+- Cache successful responses only; optional short TTL (~30s) for 404 is acceptable — document choice in README
+- Do not cache unhandled errors
+
+## Rate Limiting (our API)
+
+- Apply `express-rate-limit` on `/api/*` (e.g. 60 requests / 15 min / IP)
+- Return `429` with `{ error: { code: "RATE_LIMIT_EXCEEDED", message, retryAfter } }`
+- Distinct from GitHub rate limit — handle both separately in frontend
+
+## API Response Shape (consistent)
+
+Success:
+```json
+{ "data": { "profile": {}, "repos": [], "pagination": {} }, "meta": { "cached": false } }
+```
+
+Error:
+```json
+{ "error": { "code": "USER_NOT_FOUND", "message": "Human-readable message" } }
+```
+
+## Code Quality
+
+- TypeScript strict mode; no `any` unless justified with comment
+- Use `async/await`; wrap route handlers to forward errors to central `errorHandler`
+- Validate `username` param (GitHub allows alphanumeric + hyphens; reasonable length cap)
+- Keep functions small; extract mappers (`mapGitHubUser`, `mapGitHubRepo`) in service or dedicated mapper file
+- Env vars via `config/env.ts` — fail fast at startup if `GITHUB_TOKEN` missing in production
+
+## Optional Tests (Vitest)
+
+Prefer testing pure logic over mocks-heavy integration:
+- Cache hit returns cached data without upstream call
+- GitHub 404 maps to `USER_NOT_FOUND`
+- Username validation rejects invalid input

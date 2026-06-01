@@ -1,0 +1,59 @@
+---
+description: Studio Graphene take-home — Exercise 3 GitHub Repo Explorer context, stack, and submission requirements
+alwaysApply: true
+---
+
+# GitHub Repo Explorer — Project Context
+
+## Assignment
+
+- **Exercise:** 3 — GitHub Repo Explorer (Studio Graphene Full Stack Developer assessment)
+- **Goal:** Small full-stack app; user searches a GitHub username; backend proxies GitHub API; frontend renders profile + repos
+- **Scope:** Quality over quantity. Estimated 6–10 hours. One exercise only.
+
+## Locked Tech Stack (do not swap)
+
+| Layer | Choice |
+|-------|--------|
+| Frontend | Vite + React + TypeScript, functional components + hooks only |
+| Backend | Express + TypeScript |
+| Styling | Tailwind CSS |
+| Cache | Hybrid — in-memory default; Upstash Redis when `REDIS_URL` is set |
+| API protection | `express-rate-limit` on backend routes |
+| HTTP (server → GitHub) | `fetch` (native) preferred; axios acceptable if already added |
+| Tests | Optional — 1–2 meaningful Vitest tests on backend only |
+| Deploy | Vercel (client) + Render (server) |
+
+**Not allowed unless brief explicitly permits:** class components, MongoDB/PostgreSQL, frontend calling `api.github.com` directly.
+
+## Monorepo Layout
+
+```
+/client          → Vite React app (calls backend only)
+/server          → Express API (proxies GitHub, cache, rate limits)
+README.md        → Required sections per brief (see deployment-readme rule)
+```
+
+## Functional Requirements (priority order)
+
+**Must have:** username search; profile (avatar, name, bio, followers, following, public repo count); repos (name, description, language, stars, last updated); sort by stars / name / last updated; clear error for invalid username; graceful network + GitHub rate-limit handling.
+
+**Should have:** 60s server-side cache; loading states; pagination or load more; expandable repo row (issues, default branch).
+
+**Nice to have (only after Must + Should):** recent searches in localStorage; repo language chart; debounced search-as-you-type.
+
+## Evaluation Weights (optimize effort accordingly)
+
+- Code quality 25% — readability, naming, file organisation
+- Functionality 25% — core flow works end-to-end
+- Full-stack integration 20% — REST design, request/response, errors
+- UI/UX 15% — loading/errors, mobile usable
+- Docs/Git/Deploy 10% — README, API docs, incremental commits
+- Bonus 5% — deploy, tests, accessibility, thoughtful extras
+
+## Git & Honesty
+
+- Commit incrementally with clear messages — not one giant final commit
+- README must honestly state what works, what does not, and next steps
+- If using tutorials/snippets, credit them in README
+- Understand every line submitted — interview will walk through the code

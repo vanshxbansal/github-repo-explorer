@@ -1,0 +1,60 @@
+---
+description: Code quality, naming, and anti-patterns for the take-home submission
+alwaysApply: true
+---
+
+# Code Quality Standards
+
+## General Principles
+
+- **Readable over clever** — reviewers read this in a interview; favour clarity
+- **Minimal scope** — implement Must → Should → Nice to Have; no auth, no unrelated features
+- **No premature abstraction** — one cache interface is enough; avoid factory-of-factories
+- **No dead code** — remove unused imports, commented blocks, and scaffold leftovers
+- **No secrets in git** — `.env`, tokens, Upstash URLs in `.gitignore`; provide `.env.example` only
+
+## Naming
+
+| Area | Convention |
+|------|------------|
+| Files | `kebab-case.ts` or match existing folder (`github.service.ts`, `RepoList.tsx`) |
+| React components | `PascalCase.tsx` |
+| Functions/vars | `camelCase` |
+| Types/interfaces | `PascalCase`; suffix `Props` for component props |
+| Env vars | `SCREAMING_SNAKE_CASE` |
+| Error codes | `SCREAMING_SNAKE_CASE` string enums |
+
+## TypeScript
+
+- Enable `strict` in both `client` and `server` tsconfig
+- Prefer `interface` for object shapes; `type` for unions
+- Avoid `as` casts — fix types at source
+- Export types used across layers from `types/` modules
+
+## Error Handling
+
+- Never swallow errors silently
+- Never send GitHub raw error body to client
+- Log server-side details; send safe user message client-side
+- Frontend: always handle rejected promises from API layer
+
+## Dependencies
+
+- Add packages only when they solve a real problem (Tailwind, express-rate-limit, ioredis/@upstash/redis)
+- Do not add UI libraries (MUI/Chakra) — brief allows but we locked Tailwind
+- Keep dependency count low; justify each in README tech stack section
+
+## Anti-Patterns (do not do)
+
+- Business logic inside React components or JSX
+- Fetching GitHub from `client/`
+- Giant `App.tsx` — split components early
+- Inline magic strings for error codes — use constants
+- Copy-pasting DTO types with drift between client/server
+- Over-engineering: Redis required locally, Docker, microservices, GraphQL
+
+## Before Each Commit
+
+- Code runs locally without errors
+- No `console.log` debug noise — use structured logging sparingly on server if needed
+- Types compile: `tsc --noEmit` or build scripts pass

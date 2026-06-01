@@ -1,0 +1,72 @@
+---
+description: Deployment, environment variables, and README requirements per assessment brief
+alwaysApply: true
+---
+
+# Deployment & README Requirements
+
+## Environment Variables
+
+### Server (`server/.env.example`)
+
+```
+PORT=3001
+GITHUB_TOKEN=           # Required in production — raises GitHub rate limit
+CLIENT_URL=http://localhost:5173
+REDIS_URL=              # Optional — Upstash; omit for in-memory cache
+CACHE_TTL_SECONDS=60
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=60
+```
+
+### Client (`client/.env.example`)
+
+```
+VITE_API_URL=http://localhost:3001
+```
+
+Production: set `VITE_API_URL` to Render backend URL; `CLIENT_URL` on server to Vercel URL.
+
+## Deployment Checklist
+
+1. Backend on **Render** (free tier) — document cold-start behaviour honestly
+2. Frontend on **Vercel** — build from `/client`
+3. CORS configured with production frontend URL
+4. `GITHUB_TOKEN` set in Render dashboard (never in repo)
+5. Optional: Upstash Redis + `REDIS_URL` on Render
+6. Test full flow in **incognito** before submit
+
+## README.md — Required Sections (assessment brief)
+
+1. **Project Title & Brief Description** — Exercise 3 chosen; one paragraph
+2. **Live Demo Links** — Vercel URL (+ note if backend cold start delays first request)
+3. **Tech Stack** — libraries and brief rationale
+4. **How to Run Locally** — copy-paste commands; assume Node.js only installed
+5. **API Documentation** — all endpoints with method, path, body, response shape
+6. **Project Structure** — folder tree with one-line descriptions
+7. **Next Steps** — skipped features, improvements with more time
+
+## README Honesty Template
+
+Document explicitly:
+- What works end-to-end
+- Known limitations (Render sleep, cache behaviour, sort scope per page)
+- Hybrid cache: memory locally, Redis when `REDIS_URL` set
+- Any tutorial/snippet/AI assistance used (brief encourages honesty)
+
+## Local Run Commands (target for README)
+
+```bash
+# Server
+cd server && npm install && npm run dev
+
+# Client (separate terminal)
+cd client && npm install && npm run dev
+```
+
+Adjust to match actual scripts when implemented — keep commands accurate.
+
+## Git History
+
+- Meaningful commits: scaffold → API → cache → frontend shell → features → deploy → README
+- Avoid: `initial commit` with entire app; `fix`, `fix2`, `final` without context

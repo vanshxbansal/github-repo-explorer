@@ -1,0 +1,82 @@
+---
+description: React frontend patterns, UX requirements, and API integration for GitHub Repo Explorer
+globs: client/**/*
+alwaysApply: false
+---
+
+# Client Frontend Standards
+
+## Non-Negotiables
+
+- **Functional components + hooks only** — no class components
+- **Never call `api.github.com` from the browser** — all data via backend (`VITE_API_URL`)
+- All GitHub-shaped types live in `client/src/types/` — do not duplicate server DTOs loosely; keep in sync
+
+## Folder Structure
+
+```
+src/api/          → fetch wrappers (githubApi.ts) — single place for base URL + error parsing
+src/components/   → presentational UI (SearchBar, ProfileCard, RepoList, etc.)
+src/hooks/        → useGitHubUser, useRecentSearches
+src/types/        → GitHubProfile, GitHubRepo, ApiError, ApiResponse
+src/utils/        → formatDate, formatNumber (pure helpers)
+```
+
+## API Client Pattern
+
+- One module (`githubApi.ts`) owns `fetch` to backend
+- Parse `{ data, meta }` success and `{ error: { code, message } }` failures
+- Throw typed errors or return `Result` discriminated union — components should not parse raw Response
+- Base URL from `import.meta.env.VITE_API_URL` with localhost fallback for dev
+
+## Required UI States (every async view)
+
+1. **Idle** — before search
+2. **Loading** — skeleton or spinner (Should Have)
+3. **Success** — profile + repo list
+4. **Error** — distinct copy per error code:
+   - `USER_NOT_FOUND` — "User not found"
+   - `GITHUB_RATE_LIMIT` — show retry guidance using `retryAfter` if present
+   - `RATE_LIMIT_EXCEEDED` — our API limit
+   - `UPSTREAM_ERROR` / network — generic retry message
+5. **Empty repos** — user exists but has no public repos
+
+## Components (minimum set)
+
+| Component | Responsibility |
+|-----------|----------------|
+| `SearchBar` | Username input + submit; optional debounced search (Nice to Have) |
+| `ProfileCard` | Avatar, name, bio, follower/following/public repo stats |
+| `SortControls` | stars \| name \| updated — triggers refetch or client re-sort per page |
+| `RepoList` / `RepoItem` | List row; expand for issues count + default branch |
+| `LoadMoreButton` | Append next page; disable + loading while fetching |
+| `LoadingSkeleton` | Profile + repo placeholders |
+| `ErrorMessage` | Maps error codes to UI |
+| `RecentSearches` | localStorage, max 5–8 entries (Nice to Have) |
+
+## State Management
+
+- No Redux/Zustand unless complexity demands it — `useState` + custom hooks is sufficient
+- `useGitHubUser` hook: encapsulates search, loading, error, profile, repos, pagination, sort
+- Reset error state on new search; avoid stale results (ignore/outdate in-flight requests via abort controller or request id)
+
+## Styling (Tailwind)
+
+- Mobile-first responsive layout
+- Readable hierarchy: search → profile → sort → list
+- Language badge, star count, relative/absolute dates
+- Sufficient contrast and tap targets (min ~44px for interactive elements)
+- Empty state and error state must be visually distinct — not blank screens
+
+## Accessibility (Bonus polish)
+
+- Search input has `<label>` or `aria-label`
+- Loading announced with `aria-live="polite"` where appropriate
+- Expandable repo rows: keyboard accessible (`button` or `aria-expanded`)
+- Images: `alt` text from username or name
+
+## Performance
+
+- Do not fetch until user submits (unless debounced Nice to Have is implemented)
+- Load more appends — do not refetch entire list unless sort changes
+- Memoize expensive list sorts only if profiling shows need — prefer simple code first
