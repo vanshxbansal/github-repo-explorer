@@ -6,10 +6,13 @@ A small full-stack web app where you enter a GitHub username and view their publ
 
 ## Live Demo Links
 
-- **Frontend:** _Deploy to Vercel and add URL here_
-- **Backend API:** _Deploy to Render and add URL here_
+- **Frontend:** https://github-repo-explorer-sg.netlify.app
+- **Backend API:** https://github-repo-explorer-sg.netlify.app/api (Express proxied via Netlify Functions)
+- **GitHub repo:** https://github.com/vanshxbansal/github-repo-explorer
 
-> **Note:** The Render free tier spins down after ~15 minutes of inactivity. The first request after sleep may take 30–60 seconds (cold start). Loading states are shown in the UI during this time.
+> **Note:** The API runs as Netlify serverless functions (same Node/Express codebase as local `server/`). Upstash Redis is enabled in production (`/api/health` returns `"cache": "redis"`). Optional: deploy `server/` separately to Render using [`render.yaml`](render.yaml).
+
+> **Cold starts:** First API request after idle may take a few seconds on the free tier. Loading skeletons are shown in the UI.
 
 ## Tech Stack
 
@@ -21,7 +24,7 @@ A small full-stack web app where you enter a GitHub username and view their publ
 | Rate limiting | `express-rate-limit` | Protects our API from abuse |
 | GitHub access | Server-side `fetch` + optional `GITHUB_TOKEN` | Hides token from browser; raises rate limit from 60 to 5000 req/hr |
 | Tests | Vitest (backend) | Validates username rules and cache behaviour |
-| Deploy | Netlify (client) + Render (server) | Free tiers; matches assessment brief |
+| Deploy | Netlify (frontend + API functions) + optional Render (`render.yaml`) | Netlify CLI deploy; Render blueprint available for dedicated backend |
 
 ## How to Run Locally
 
@@ -30,8 +33,8 @@ A small full-stack web app where you enter a GitHub username and view their publ
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo-url>
-cd studio
+git clone https://github.com/vanshxbansal/github-repo-explorer.git
+cd github-repo-explorer
 ```
 
 ### 2. Start the backend
@@ -57,11 +60,11 @@ npm run dev
 
 App runs at `http://localhost:5173`.
 
-### 4. Run backend tests
+### 4. Run tests
 
 ```bash
-cd server
-npm test
+cd server && npm test
+cd ../client && npm test
 ```
 
 ## API Documentation
@@ -183,23 +186,12 @@ Lazy-load extra repository details (used when expanding a repo row).
 ```
 studio/
 ├── client/                 # Vite + React frontend
-│   ├── src/
-│   │   ├── api/            # Backend fetch wrappers
-│   │   ├── components/     # UI components
-│   │   ├── hooks/          # useGitHubUser, useRecentSearches
-│   │   ├── types/          # Shared TypeScript types
-│   │   └── utils/          # Date/number formatting
-│   └── vercel.json
-├── server/                 # Express backend
-│   ├── src/
-│   │   ├── cache/          # Memory + Redis cache adapters
-│   │   ├── config/         # Environment config
-│   │   ├── middleware/     # Error handler, rate limiter
-│   │   ├── routes/         # API routes
-│   │   ├── services/       # GitHub proxy logic
-│   │   └── types/          # DTOs and API types
-│   └── vitest.config.ts
-├── render.yaml             # Render deployment blueprint
+├── server/                 # Express backend (local dev + Render deploy)
+├── netlify/
+│   └── functions/api.ts    # Serverless wrapper for production API
+├── netlify.toml            # Netlify build + /api redirects
+├── package.json            # Root build scripts
+├── render.yaml             # Optional Render backend blueprint
 └── README.md
 ```
 

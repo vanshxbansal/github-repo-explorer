@@ -6,7 +6,8 @@ import type {
 } from '../types/github';
 import { ApiClientError } from '../types/github';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
+const API_BASE =
+  import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:3001' : '');
 
 async function parseErrorResponse(response: Response): Promise<never> {
   let body: { error?: ApiErrorBody } = {};
