@@ -6,8 +6,23 @@ import type {
 } from '../types/github';
 import { ApiClientError } from '../types/github';
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:3001' : '');
+/** Same-origin `/api` in production; localhost only in dev. */
+function getApiBase(): string {
+  const configured = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, '') ?? '';
+
+  if (import.meta.env.DEV) {
+    return configured || 'http://localhost:3001';
+  }
+
+  // Ignore localhost if it was baked in from a local .env during build
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
+    return configured;
+  }
+
+  return '';
+}
+
+const API_BASE = getApiBase();
 
 async function parseErrorResponse(response: Response): Promise<never> {
   let body: { error?: ApiErrorBody } = {};
